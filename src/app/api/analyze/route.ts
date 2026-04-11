@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import Anthropic from '@anthropic-ai/sdk'
+import Groq from 'groq-sdk'
 
 export const maxDuration = 60
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
 export async function POST(req: NextRequest) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: 'ANTHROPIC_API_KEY not configured' }, { status: 500 })
+  if (!process.env.GROQ_API_KEY) {
+    return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 500 })
   }
 
   // One free analysis per user via cookie
@@ -51,9 +51,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Job description is required' }, { status: 400 })
   }
 
-  const system = `You are an expert AI career coach specializing in helping engineering students land internships and entry-level roles at top tech companies. You give specific, honest, and actionable advice based on the student's actual background. Reference their real experiences and skills directly — never give generic advice.`
+  const prompt = `You are an expert AI career coach specializing in helping engineering students land internships and entry-level roles at top tech companies. You give specific, honest, and actionable advice based on the student's actual background. Reference their real experiences and skills directly — never give generic advice.
 
-  const userMessage = `Analyze this engineering student's profile against the job description and produce a detailed coaching report.
+Analyze this engineering student's profile against the job description and produce a detailed coaching report.
 
 STUDENT RESUME:
 ${resumeText}
@@ -93,17 +93,16 @@ Create a week-by-week plan:
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        const anthropicStream = client.messages.stream({
-          model: 'claude-opus-4-6',
+        const chatStream = await groq.chat.completions.create({
+          model: 'llama-3.3-70b-versatile',
           max_tokens: 4000,
-          system,
-          messages: [{ role: 'user', content: userMessage }],
+          messages: [{ role: 'user', content: prompt }],
+          stream: true,
         })
 
-        for await (const event of anthropicStream) {
-          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-            controller.enqueue(new TextEncoder().encode(event.delta.text))
-          }
+        for await (const chunk of chatStream) {
+          const text = chunk.choices[0]?.delta?.content ?? ''
+          if (text) controller.enqueue(new TextEncoder().encode(text))
         }
         controller.close()
       } catch (e) {
