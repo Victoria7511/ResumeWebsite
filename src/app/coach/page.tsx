@@ -27,6 +27,10 @@ async function streamToState(
       onError(err.error ?? 'Something went wrong')
       return
     }
+    if (res.status === 403) {
+      onError('FREE_TRIAL_USED')
+      return
+    }
     if (!res.body) { onError('No response body'); return }
 
     const reader = res.body.getReader()
@@ -141,9 +145,17 @@ function AnalyzeTab() {
           />
         </div>
 
-        {error && <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-3">{error}</p>}
+        {error === 'FREE_TRIAL_USED' ? (
+          <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-5 py-4 text-center">
+            <p className="text-indigo-900 font-semibold mb-1">You&apos;ve used your free analysis</p>
+            <p className="text-indigo-700 text-sm">You got one free coaching report. To run more analyses, reach out to get access.</p>
+            <a href="/contact" className="inline-block mt-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2 rounded-lg text-sm transition-colors">Contact for access →</a>
+          </div>
+        ) : error ? (
+          <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-3">{error}</p>
+        ) : null}
 
-        <button onClick={handleAnalyze} disabled={loading} className="btn-primary w-full flex items-center justify-center gap-2">
+        <button onClick={handleAnalyze} disabled={loading || error === 'FREE_TRIAL_USED'} className="btn-primary w-full flex items-center justify-center gap-2">
           {loading ? (
             <><span className="animate-spin">⟳</span> Analyzing your profile...</>
           ) : (

@@ -10,6 +10,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'GOOGLE_AI_API_KEY not configured' }, { status: 500 })
   }
 
+  // One free analysis per user via cookie
+  const used = req.cookies.get('tc_analysis_used')?.value
+  if (used === '1') {
+    return NextResponse.json({ error: 'FREE_TRIAL_USED' }, { status: 403 })
+  }
+
   let resumeText = ''
   let jobDescription = ''
   let linkedinProfile = ''
@@ -101,10 +107,12 @@ Create a week-by-week plan:
     },
   })
 
+  const oneYear = 60 * 60 * 24 * 365
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
       'Transfer-Encoding': 'chunked',
+      'Set-Cookie': `tc_analysis_used=1; Max-Age=${oneYear}; Path=/; HttpOnly; SameSite=Lax`,
     },
   })
 }
