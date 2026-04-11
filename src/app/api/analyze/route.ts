@@ -24,9 +24,14 @@ export async function POST(req: NextRequest) {
       const buffer = Buffer.from(bytes)
 
       if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
-        const pdfParse = (await import('pdf-parse')).default
-        const data = await pdfParse(buffer)
-        resumeText = data.text
+        // Extract text from PDF by reading raw content
+        const text = buffer.toString('latin1')
+        const matches = text.match(/\(([^)]{2,200})\)/g) || []
+        const extracted = matches
+          .map(m => m.slice(1, -1).replace(/\\n/g, '\n').replace(/\\r/g, '').replace(/\\/g, ''))
+          .filter(s => /[a-zA-Z]{2,}/.test(s))
+          .join(' ')
+        resumeText = extracted.length > 100 ? extracted : buffer.toString('utf-8').replace(/[^\x20-\x7E\n\r]/g, ' ')
       } else {
         resumeText = buffer.toString('utf-8')
       }
@@ -85,7 +90,7 @@ Create a week-by-week plan:
     async start(controller) {
       try {
         const anthropicStream = client.messages.stream({
-          model: 'claude-opus-4-6',
+          model: 'claude-haiku-4-5-20251001',
           max_tokens: 4000,
           system,
           messages: [{ role: 'user', content: userMessage }],

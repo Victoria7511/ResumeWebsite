@@ -47,7 +47,7 @@ Format: Output ONLY the numbered list. Nothing else.
       async start(controller) {
         try {
           const anthropicStream = client.messages.stream({
-            model: 'claude-opus-4-6',
+            model: 'claude-haiku-4-5-20251001',
             max_tokens: 800,
             messages: [{ role: 'user', content: userMessage }],
           })
@@ -97,7 +97,7 @@ Give feedback with these three parts:
       async start(controller) {
         try {
           const anthropicStream = client.messages.stream({
-            model: 'claude-opus-4-6',
+            model: 'claude-haiku-4-5-20251001',
             max_tokens: 500,
             messages: [{ role: 'user', content: userMessage }],
           })
