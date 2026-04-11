@@ -48,6 +48,55 @@ async function streamToState(
 
 // --- Sub-components ---
 
+function EmailGate({ onUnlock }: { onUnlock: (name: string, email: string) => void }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim() || !email.trim()) { setError('Please fill in both fields.'); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('Please enter a valid email.'); return }
+    setError('')
+    onUnlock(name.trim(), email.trim())
+  }
+
+  return (
+    <div className="max-w-md mx-auto py-12 px-4 text-center">
+      <div className="text-5xl mb-4">🎯</div>
+      <h2 className="text-2xl font-bold text-gray-900 mb-2">Get your free coaching report</h2>
+      <p className="text-gray-500 text-sm mb-8">Enter your name and email to unlock your first analysis — no credit card required.</p>
+      <form onSubmit={handleSubmit} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-3 text-left">
+        <div>
+          <label className="block text-sm font-semibold text-gray-700 mb-1">Full name</label>
+          <input
+            type="text"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="Your full name"
+            className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-900 placeholder-gray-400"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold text-gray-700 mb-1">Email address</label>
+          <input
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-900 placeholder-gray-400"
+          />
+        </div>
+        {error && <p className="text-red-500 text-xs">{error}</p>}
+        <button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition-colors">
+          Unlock my free analysis →
+        </button>
+        <p className="text-xs text-gray-400 text-center">No spam. Unsubscribe anytime.</p>
+      </form>
+    </div>
+  )
+}
+
 function PaywallScreen() {
   return (
     <div className="max-w-2xl mx-auto py-8 px-4 text-center">
@@ -96,6 +145,7 @@ function PaywallScreen() {
 }
 
 function AnalyzeTab() {
+  const [unlocked, setUnlocked] = useState(false)
   const [resumeText, setResumeText] = useState('')
   const [linkedinText, setLinkedinText] = useState('')
   const [jobDescription, setJobDescription] = useState('')
@@ -105,6 +155,8 @@ function AnalyzeTab() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  if (!unlocked) return <EmailGate onUnlock={() => setUnlocked(true)} />
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
