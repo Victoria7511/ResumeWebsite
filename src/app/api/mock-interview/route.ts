@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import Anthropic from '@anthropic-ai/sdk'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 
 export const maxDuration = 60
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
 
 export async function POST(req: NextRequest) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: 'ANTHROPIC_API_KEY not configured' }, { status: 500 })
+  if (!process.env.GOOGLE_AI_API_KEY) {
+    return NextResponse.json({ error: 'GOOGLE_AI_API_KEY not configured' }, { status: 500 })
   }
 
   let body: {
@@ -24,13 +24,14 @@ export async function POST(req: NextRequest) {
   }
 
   const { mode, resumeText, jobDescription, question, answer } = body
+  const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
 
   if (mode === 'generate') {
     if (!resumeText?.trim() || !jobDescription?.trim()) {
       return NextResponse.json({ error: 'Resume and job description required' }, { status: 400 })
     }
 
-    const userMessage = `Based on this student's resume and the job description, generate 6 interview questions.
+    const prompt = `Based on this student's resume and the job description, generate 6 interview questions.
 
 STUDENT RESUME:
 ${resumeText}
@@ -38,7 +39,7 @@ ${resumeText}
 JOB DESCRIPTION:
 ${jobDescription}
 
-Generate 6 interview questions — a mix of behavioral, technical, and role-specific questions that a recruiter/engineer would actually ask for this specific role. Questions should be tailored to the student's background (reference their specific projects/skills where relevant).
+Generate 6 interview questions — a mix of behavioral, technical, and role-specific questions that a recruiter/engineer would actually ask for this specific role. Tailor questions to the student's background.
 
 Format: Output ONLY the numbered list. Nothing else.
 1. [question]
@@ -48,16 +49,10 @@ Format: Output ONLY the numbered list. Nothing else.
     const stream = new ReadableStream({
       async start(controller) {
         try {
-          const anthropicStream = client.messages.stream({
-            model: 'claude-opus-4-6',
-            max_tokens: 800,
-            messages: [{ role: 'user', content: userMessage }],
-          })
-
-          for await (const event of anthropicStream) {
-            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-              controller.enqueue(new TextEncoder().encode(event.delta.text))
-            }
+          const result = await model.generateContentStream(prompt)
+          for await (const chunk of result.stream) {
+            const text = chunk.text()
+            if (text) controller.enqueue(new TextEncoder().encode(text))
           }
           controller.close()
         } catch (e) {
@@ -76,7 +71,7 @@ Format: Output ONLY the numbered list. Nothing else.
       return NextResponse.json({ error: 'Question and answer required' }, { status: 400 })
     }
 
-    const userMessage = `You are an experienced technical interviewer coaching an engineering student. Give specific, constructive feedback on their interview answer.
+    const prompt = `You are an experienced technical interviewer coaching an engineering student. Give specific, constructive feedback on their interview answer.
 
 STUDENT CONTEXT:
 ${resumeText ? `Resume: ${resumeText.slice(0, 500)}...\n` : ''}${jobDescription ? `Target role: ${jobDescription.slice(0, 300)}...\n` : ''}
@@ -89,25 +84,19 @@ ${answer}
 
 Give feedback with these three parts:
 
-**What worked well:** 1-2 specific things they did right in their answer.
+**What worked well:** 1-2 specific things they did right.
 
 **What to improve:** The most important thing missing or that could be stronger. Be direct and specific.
 
-**Stronger version:** Rewrite 2-3 sentences showing how they could have answered more effectively, incorporating what's strong about their answer plus what was missing.`
+**Stronger version:** Rewrite 2-3 sentences showing how they could have answered more effectively.`
 
     const stream = new ReadableStream({
       async start(controller) {
         try {
-          const anthropicStream = client.messages.stream({
-            model: 'claude-opus-4-6',
-            max_tokens: 500,
-            messages: [{ role: 'user', content: userMessage }],
-          })
-
-          for await (const event of anthropicStream) {
-            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-              controller.enqueue(new TextEncoder().encode(event.delta.text))
-            }
+          const result = await model.generateContentStream(prompt)
+          for await (const chunk of result.stream) {
+            const text = chunk.text()
+            if (text) controller.enqueue(new TextEncoder().encode(text))
           }
           controller.close()
         } catch (e) {

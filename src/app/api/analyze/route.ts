@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import Anthropic from '@anthropic-ai/sdk'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 
 export const maxDuration = 60
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
 
 export async function POST(req: NextRequest) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: 'ANTHROPIC_API_KEY not configured' }, { status: 500 })
+  if (!process.env.GOOGLE_AI_API_KEY) {
+    return NextResponse.json({ error: 'GOOGLE_AI_API_KEY not configured' }, { status: 500 })
   }
 
   let resumeText = ''
@@ -24,7 +24,6 @@ export async function POST(req: NextRequest) {
     if (file) {
       const bytes = await file.arrayBuffer()
       const buffer = Buffer.from(bytes)
-
       if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
         const pdfParse = (await import('pdf-parse')).default
         const data = await pdfParse(buffer)
@@ -46,9 +45,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Job description is required' }, { status: 400 })
   }
 
-  const system = `You are an expert AI career coach specializing in helping engineering students land internships and entry-level roles at top tech companies. You give specific, honest, and actionable advice based on the student's actual background. Reference their real experiences and skills directly — never give generic advice.`
+  const prompt = `You are an expert AI career coach specializing in helping engineering students land internships and entry-level roles at top tech companies. You give specific, honest, and actionable advice based on the student's actual background.
 
-  const userMessage = `Analyze this engineering student's profile against the job description and produce a detailed coaching report.
+Analyze this engineering student's profile against the job description and produce a detailed coaching report.
 
 STUDENT RESUME:
 ${resumeText}
@@ -83,20 +82,15 @@ Create a week-by-week plan:
 - **Week 2**: First project to start building
 - **Week 3-4**: Continue projects + networking steps`
 
+  const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' })
+
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        const anthropicStream = client.messages.stream({
-          model: 'claude-opus-4-6',
-          max_tokens: 4000,
-          system,
-          messages: [{ role: 'user', content: userMessage }],
-        })
-
-        for await (const event of anthropicStream) {
-          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-            controller.enqueue(new TextEncoder().encode(event.delta.text))
-          }
+        const result = await model.generateContentStream(prompt)
+        for await (const chunk of result.stream) {
+          const text = chunk.text()
+          if (text) controller.enqueue(new TextEncoder().encode(text))
         }
         controller.close()
       } catch (e) {
@@ -111,7 +105,6 @@ Create a week-by-week plan:
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
       'Transfer-Encoding': 'chunked',
-      'X-Content-Type-Options': 'nosniff',
     },
   })
 }
