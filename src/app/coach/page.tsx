@@ -145,7 +145,7 @@ function PaywallScreen() {
 }
 
 function AnalyzeTab() {
-  const [unlocked, setUnlocked] = useState(false)
+  const [userEmail, setUserEmail] = useState('')
   const [resumeText, setResumeText] = useState('')
   const [linkedinText, setLinkedinText] = useState('')
   const [jobDescription, setJobDescription] = useState('')
@@ -156,7 +156,7 @@ function AnalyzeTab() {
   const [error, setError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  if (!unlocked) return <EmailGate onUnlock={() => setUnlocked(true)} />
+  if (!userEmail) return <EmailGate onUnlock={(_, email) => setUserEmail(email)} />
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -175,6 +175,7 @@ function AnalyzeTab() {
     if (pdfBuffer) formData.append('resumeFile', pdfBuffer)
     else formData.append('resumeText', resumeText)
     formData.append('jobDescription', jobDescription)
+    formData.append('email', userEmail)
     if (linkedinText.trim()) formData.append('linkedinProfile', linkedinText)
 
     await streamToState(

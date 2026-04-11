@@ -1,29 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Groq from 'groq-sdk'
+import { createHash } from 'crypto'
 
 export const maxDuration = 60
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+
+function hashEmail(email: string) {
+  return createHash('sha256').update(email.toLowerCase().trim()).digest('hex').slice(0, 16)
+}
 
 export async function POST(req: NextRequest) {
   if (!process.env.GROQ_API_KEY) {
     return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 500 })
   }
 
-  // One free analysis per user via cookie
-  const used = req.cookies.get('tc_analysis_used')?.value
-  if (used === '1') {
-    return NextResponse.json({ error: 'FREE_TRIAL_USED' }, { status: 403 })
-  }
-
   let resumeText = ''
   let jobDescription = ''
   let linkedinProfile = ''
+  let email = ''
 
   try {
     const formData = await req.formData()
     jobDescription = (formData.get('jobDescription') as string) ?? ''
     linkedinProfile = (formData.get('linkedinProfile') as string) ?? ''
+    email = (formData.get('email') as string) ?? ''
     const textInput = (formData.get('resumeText') as string) ?? ''
     const file = formData.get('resumeFile') as File | null
 
@@ -49,6 +50,13 @@ export async function POST(req: NextRequest) {
   }
   if (!jobDescription.trim()) {
     return NextResponse.json({ error: 'Job description is required' }, { status: 400 })
+  }
+
+  // Check if this email has already used their free trial
+  const emailHash = email ? hashEmail(email) : null
+  const usedEmails = req.cookies.get('tc_used_emails')?.value ?? ''
+  if (emailHash && usedEmails.split(',').includes(emailHash)) {
+    return NextResponse.json({ error: 'FREE_TRIAL_USED' }, { status: 403 })
   }
 
   const prompt = `You are an expert AI career coach specializing in helping engineering students land internships and entry-level roles at top tech companies. You give specific, honest, and actionable advice based on the student's actual background. Reference their real experiences and skills directly — never give generic advice.
@@ -89,6 +97,9 @@ Create a week-by-week plan:
 - **Week 3-4**: Continue projects + networking steps`
 
   const oneYear = 60 * 60 * 24 * 365
+  const newUsedEmails = emailHash
+    ? [...new Set([...usedEmails.split(',').filter(Boolean), emailHash])].join(',')
+    : usedEmails
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -117,7 +128,7 @@ Create a week-by-week plan:
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
       'Transfer-Encoding': 'chunked',
-      'Set-Cookie': `tc_analysis_used=1; Max-Age=${oneYear}; Path=/; HttpOnly; SameSite=Lax`,
+      'Set-Cookie': `tc_used_emails=${newUsedEmails}; Max-Age=${oneYear}; Path=/; HttpOnly; SameSite=Lax`,
     },
   })
 }
