@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 
+export const maxDuration = 60
+
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
 export async function POST(req: NextRequest) {
@@ -52,7 +54,7 @@ Keep it under 400 words. Be specific, genuine, and human.`
     async start(controller) {
       try {
         const anthropicStream = client.messages.stream({
-          model: 'claude-haiku-4-5-20251001',
+          model: 'claude-opus-4-6',
           max_tokens: 1000,
           system,
           messages: [{ role: 'user', content: userMessage }],

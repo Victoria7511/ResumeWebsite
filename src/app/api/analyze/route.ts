@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 
+export const maxDuration = 60
+
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
 export async function POST(req: NextRequest) {
@@ -24,22 +26,17 @@ export async function POST(req: NextRequest) {
       const buffer = Buffer.from(bytes)
 
       if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
-        // Extract text from PDF by reading raw content
-        const text = buffer.toString('latin1')
-        const matches = text.match(/\(([^)]{2,200})\)/g) || []
-        const extracted = matches
-          .map(m => m.slice(1, -1).replace(/\\n/g, '\n').replace(/\\r/g, '').replace(/\\/g, ''))
-          .filter(s => /[a-zA-Z]{2,}/.test(s))
-          .join(' ')
-        resumeText = extracted.length > 100 ? extracted : buffer.toString('utf-8').replace(/[^\x20-\x7E\n\r]/g, ' ')
+        const pdfParse = (await import('pdf-parse')).default
+        const data = await pdfParse(buffer)
+        resumeText = data.text
       } else {
         resumeText = buffer.toString('utf-8')
       }
     } else {
       resumeText = textInput
     }
-  } catch {
-    return NextResponse.json({ error: 'Failed to parse request' }, { status: 400 })
+  } catch (e) {
+    return NextResponse.json({ error: `Failed to parse request: ${e instanceof Error ? e.message : String(e)}` }, { status: 400 })
   }
 
   if (!resumeText.trim()) {
@@ -90,7 +87,7 @@ Create a week-by-week plan:
     async start(controller) {
       try {
         const anthropicStream = client.messages.stream({
-          model: 'claude-haiku-4-5-20251001',
+          model: 'claude-opus-4-6',
           max_tokens: 4000,
           system,
           messages: [{ role: 'user', content: userMessage }],
@@ -103,7 +100,9 @@ Create a week-by-week plan:
         }
         controller.close()
       } catch (e) {
-        controller.error(e)
+        const msg = e instanceof Error ? e.message : String(e)
+        controller.enqueue(new TextEncoder().encode(`\n\n[ERROR: ${msg}]`))
+        controller.close()
       }
     },
   })
