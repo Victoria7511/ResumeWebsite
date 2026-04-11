@@ -87,7 +87,7 @@ export default function HomePage() {
             </p>
             <div className="flex flex-wrap gap-3">
               <Link href="/coach" className="bg-white text-indigo-700 hover:bg-indigo-50 font-bold px-7 py-3.5 rounded-xl text-sm transition-colors">
-                Analyze my resume — free
+                Analyze my resume — first one free
               </Link>
               <Link href="/how-it-works" className="border border-white/30 hover:bg-white/10 text-white font-semibold px-7 py-3.5 rounded-xl text-sm transition-colors">
                 See how it works

@@ -48,6 +48,53 @@ async function streamToState(
 
 // --- Sub-components ---
 
+function PaywallScreen() {
+  return (
+    <div className="max-w-2xl mx-auto py-8 px-4 text-center">
+      <div className="text-5xl mb-4">🔒</div>
+      <h2 className="text-2xl font-bold text-gray-900 mb-2">You&apos;ve used your free analysis</h2>
+      <p className="text-gray-500 mb-8 text-sm">Upgrade to run unlimited analyses, generate cover letters, and access mock interviews.</p>
+
+      <div className="grid sm:grid-cols-2 gap-5 mb-8 text-left">
+        {/* Free */}
+        <div className="border border-gray-200 rounded-2xl p-6">
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-3">Free</p>
+          <p className="text-3xl font-extrabold text-gray-900 mb-4">$0</p>
+          <ul className="space-y-2 text-sm text-gray-600 mb-6">
+            {['1 resume analysis', 'Match score + skill gaps', 'Project suggestions', '30-day action plan'].map(f => (
+              <li key={f} className="flex items-center gap-2"><span className="text-green-500">✓</span>{f}</li>
+            ))}
+            {['Cover letter generation', 'Mock interview', 'Unlimited analyses'].map(f => (
+              <li key={f} className="flex items-center gap-2 text-gray-300"><span>✗</span>{f}</li>
+            ))}
+          </ul>
+          <div className="w-full text-center text-sm text-gray-400 font-semibold py-2">Current plan</div>
+        </div>
+
+        {/* Pro */}
+        <div className="border-2 border-indigo-600 rounded-2xl p-6 relative">
+          <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full">Most popular</span>
+          <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide mb-3">Pro</p>
+          <p className="text-3xl font-extrabold text-gray-900 mb-4">$9<span className="text-base font-normal text-gray-400">/mo</span></p>
+          <ul className="space-y-2 text-sm text-gray-600 mb-6">
+            {['Unlimited resume analyses', 'Match score + skill gaps', 'Project suggestions', '30-day action plan', 'Cover letter generation', 'Mock interview', 'Priority support'].map(f => (
+              <li key={f} className="flex items-center gap-2"><span className="text-green-500">✓</span>{f}</li>
+            ))}
+          </ul>
+          <a
+            href="/contact"
+            className="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-sm transition-colors"
+          >
+            Get Pro access →
+          </a>
+        </div>
+      </div>
+
+      <p className="text-xs text-gray-400">Questions? <a href="/contact" className="text-indigo-600 hover:underline">Contact us</a> — we&apos;ll get you set up.</p>
+    </div>
+  )
+}
+
 function AnalyzeTab() {
   const [resumeText, setResumeText] = useState('')
   const [linkedinText, setLinkedinText] = useState('')
@@ -86,6 +133,8 @@ function AnalyzeTab() {
       msg => { setError(msg); setLoading(false) },
     )
   }
+
+  if (error === 'FREE_TRIAL_USED') return <PaywallScreen />
 
   return (
     <div className="grid lg:grid-cols-2 gap-6 h-full">
@@ -145,17 +194,11 @@ function AnalyzeTab() {
           />
         </div>
 
-        {error === 'FREE_TRIAL_USED' ? (
-          <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-5 py-4 text-center">
-            <p className="text-indigo-900 font-semibold mb-1">You&apos;ve used your free analysis</p>
-            <p className="text-indigo-700 text-sm">You got one free coaching report. To run more analyses, reach out to get access.</p>
-            <a href="/contact" className="inline-block mt-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2 rounded-lg text-sm transition-colors">Contact for access →</a>
-          </div>
-        ) : error ? (
+        {error && error !== 'FREE_TRIAL_USED' && (
           <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-3">{error}</p>
-        ) : null}
+        )}
 
-        <button onClick={handleAnalyze} disabled={loading || error === 'FREE_TRIAL_USED'} className="btn-primary w-full flex items-center justify-center gap-2">
+        <button onClick={handleAnalyze} disabled={loading} className="btn-primary w-full flex items-center justify-center gap-2">
           {loading ? (
             <><span className="animate-spin">⟳</span> Analyzing your profile...</>
           ) : (
